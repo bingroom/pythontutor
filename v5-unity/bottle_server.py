@@ -11,7 +11,10 @@
 # easy_install pip
 # pip install bottle
 
-from bottle import route, get, request, run, template, static_file
+import bottle
+from bottle import route, get, request, run, template, static_file, response, hook
+app = bottle.default_app()
+
 try:
     import StringIO # NB: don't use cStringIO since it doesn't support unicode!!!
 except:
@@ -20,6 +23,13 @@ import json
 import pg_logger
 import os
 
+# Enable CORS (Cross-Origin Resource Sharing) so that
+# the frontend hosted on GitHub Pages can call this backend
+@hook('after_request')
+def enable_cors():
+    response.headers['Access-Control-Allow-Origin'] = '*'
+    response.headers['Access-Control-Allow-Methods'] = 'PUT, GET, POST, DELETE, OPTIONS'
+    response.headers['Access-Control-Allow-Headers'] = 'Origin, Accept, Content-Type, X-Requested-With, X-CSRF-Token'
 
 @route('/web_exec_<name:re:.+>.py')
 @route('/LIVE_exec_<name:re:.+>.py')
@@ -63,7 +73,13 @@ def get_py_exec():
 
 
 if __name__ == "__main__":
-    if os.environ.get('APP_LOCATION')=='heroku':
-        run(host='0.0.0.0', port=int(os.environ.get("PORT",5000)), reloader=True)
+    # Check for PORT environment variable (set by Render, Heroku, etc.)
+    port = int(os.environ.get("PORT", 5566))
+    
+    if os.environ.get('APP_LOCATION') == 'heroku' or os.environ.get('RENDER'):
+        # For cloud deployment
+        run(host='0.0.0.0', port=port, reloader=False)
     else:
-        run(host='localhost', port=5566, reloader=True)
+        # For local testing or generic cloud
+        # Use reloader=True only if we're not in a production-like env
+        run(host='0.0.0.0', port=port, reloader=(os.environ.get('PORT') is None))
